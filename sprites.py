@@ -59,33 +59,34 @@ class Player(Sprite):
         #player base speed
         self.vel = vec(0,0)#starting at 0
         self.pos = vec(x*TILESIZE,y*TILESIZE)
+        self.acc = vec(0,0)
         #frames for animation
         self.last_update = 0
         self.current_frame = 0
         self.dir = "none"
         self.coins = 0
-        self.jumping = False
+        self.cofric = -0.1
     
     def get_keys(self):
         # reset v to 0
         # listen for event specific to keys pressed
         # change velocity based on which key is pressed
-        self.vel = vec(0,0)
+        #self.vel = vec(0,0)
         self.dir = "none"
         keys = pg.key.get_pressed()
         if keys[pg.K_LEFT] or keys[pg.K_a]:#if left arrow or a, move left
-            #self.acc.x = -PLAYER_SPEED
-            self.vel.x = -PLAYER_SPEED
+            self.acc.x = -PLAYER_SPEED
+            #self.vel.x = -PLAYER_SPEED
         if keys[pg.K_RIGHT] or keys[pg.K_d]:#if right arrow or d, move right
             self.dir = "right"
-            #self.acc.x = PLAYER_SPEED
-            self.vel.x = PLAYER_SPEED
+            self.acc.x = PLAYER_SPEED
+            #self.vel.x = PLAYER_SPEED
         if keys[pg.K_UP] or keys[pg.K_w]:#up on up arrow key or w key
-            #self.acc.y = -PLAYER_SPEED
-            self.vel.y = -PLAYER_SPEED#y axis is inverted, going up means you have to minus player speed
+            self.acc.y = -PLAYER_SPEED
+            #self.vel.y = -PLAYER_SPEED#y axis is inverted, going up means you have to minus player speed
         if keys[pg.K_DOWN] or keys[pg.K_s]:#down on down arrow key or s key
-            #self.acc.y = PLAYER_SPEED
-            self.vel.y = PLAYER_SPEED
+            self.acc.y = PLAYER_SPEED
+            #self.vel.y = PLAYER_SPEED
         #check to see if player is moving diagonally
         #if self.vel.x != 0 and self.vel.y != 0:
             #self.vel.normalize() didnt work well
@@ -118,7 +119,20 @@ class Player(Sprite):
                             self.spritesheet.get_image(TILESIZE,0,TILESIZE, TILESIZE)
                             ]
     def update(self):
+        self.animate()
+        self.acc = vec(0,PLAYER_GRAV)
         self.get_keys()#keys for movement
+        self.acc.x += self.vel.x * PLAYER_FRIC
+        self.acc.y += self.vel.y * PLAYER_FRIC
+        self.vel += self.acc
+        if abs(self.vel.x) < 0.1:
+            self.vel.x = 0
+        if abs(self.vel.y) < 0.1:
+            self.vel.y = 0
+        # self.rect.center = self.pos
+        self.pos += self.vel + 0.5 * self.acc
+        # self.pos += self.vel * self.game.dt + 0.5 * self.acc
+        # self.pos += self.vel * self.game.dt
         hits = pg.sprite.spritecollide(self, self.game.all_coins, True)
         if hits:
             for i in range(25):
@@ -126,9 +140,6 @@ class Player(Sprite):
             self.coins += 1
             self.game.pickup_snd.play()
             self.game.score += 1
-        self.animate()
-        self.rect.center = self.pos
-        self.pos += self.vel * self.game.dt
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls, 'x')#x collisions - left or right
         self.hit_rect.centery = self.pos.y#colliding with center, not corners
