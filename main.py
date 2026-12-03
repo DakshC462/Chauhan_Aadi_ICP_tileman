@@ -89,6 +89,11 @@ class Game:#something that contains objects, organized
                     self.player = Player(self, col, row)
         pg.mixer.music.load(path.join(self.snd_dir, "Juhani Junkala_Stage 1.ogg"))
         pg.mixer.music.play(loops=-1)
+        #build the camera once per level, using the size of the whole map
+        #len(self.map.data[0]) = number of tiles across the first row (the level's width in tiles)
+        #len(self.map.data) = number of rows (the level's height in tiles)
+        #multiplying each by TILESIZE converts tiles to pixels
+        self.camera = Camera(len(self.map.data[0]) * TILESIZE, len(self.map.data) * TILESIZE)
 
     def run(self):#running the events/doing the drawing onto the screen
         self.playing = True
@@ -118,12 +123,18 @@ class Game:#something that contains objects, organized
 
     def update(self):#updating sprite location when it receives an input
         self.all_sprites.update()
+        #after everything has moved this frame, recalculate the camera shift
+        #so it follows the player's new position
+        self.camera.update(self.player)
 
     def draw(self):
         # this order matters: the first things are on the bottom because they are the first to be drawn
         # the last lines in this method are drawn on top or last
         self.screen.fill(BGCOLOR)
-        self.all_sprites.draw(self.screen)
+        for sprite in self.all_sprites:
+            # blit = paint this sprite's image onto the screen
+            # camera.apply(sprite) tells it where on the screen to paint it
+            self.screen.blit(sprite.image, self.camera.apply(sprite))
         self.draw_text(f"Frames per second:{floor(1/self.dt)}", 24, WHITE, WIDTH/2, HEIGHT/4)
         self.draw_text(f"Coins:{self.player.coins}", 24, WHITE, WIDTH/2, HEIGHT/7)
         self.draw_text(f"Score:{self.score}", 24, WHITE, WIDTH/2, HEIGHT/8)

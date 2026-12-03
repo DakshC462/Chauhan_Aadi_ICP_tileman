@@ -251,7 +251,7 @@ class Mob(Sprite):#another sprite that is a green wall, comments and format copi
         #self.image = pg.Surface((TILESIZE, TILESIZE))
         #self.image.fill(RED)
         self.image = self.spritesheet.get_image(TILESIZE,0,TILESIZE, TILESIZE)
-        print("vine pixel:", self.image.get_at((16, 16)))
+        print("vine pixel:", self.image.get_at((16, 16)))#Harvard cs50 used to help me come up with this print statement
         self.image.set_colorkey(BLACK)
         self.rect = self.image.get_rect()
         #self.speed = 1
@@ -321,3 +321,36 @@ class Mob(Sprite):#another sprite that is a green wall, comments and format copi
         #collide_with_walls(self, self.game.all_walls, 'y')
         #self.rect.center = self.hit_rect.center
         pass
+
+class Camera:#made with harvard cs50
+    def __init__(self, width, height):
+        # width and height are the size of the WHOLE level in pixels (not the window shown)
+        self.width = width
+        self.height = height
+        # this rectangle stores how far the world is shifted on screen
+        # (0, 0) means no shift, so the level starts at its left edge
+        self.camera = pg.Rect(0, 0, width, height)
+
+    def apply(self, entity):
+        #called once per sprite when drawing
+        #takes the sprite's real position in the level and moves it by the camera's shift
+        #so the sprite lands in the right spot on the screen
+        #(the sprite's own rect is NOT changed, so collisions still work normally)
+        return entity.rect.move(self.camera.topleft)
+
+    def update(self, target):
+        #target is the player; this works out how far to shift the world each frame
+        #shifting the world LEFT (negative x) makes it look like the player moves right
+        #the player's x is subtracted so they stay at a fixed spot on the screen,
+        #and WIDTH/3 puts that spot a third of the way across the window
+        #I decided to do at 1/3 of the screen instead of the original 1/2 
+        x = -target.rect.centerx + int(WIDTH/3)
+        #min(0, x): stops the camera from showing empty space left of the level
+        #(at the start, x would be positive, which would shift the level right)
+        x = min(0, x)
+        #max(...): stops the camera from scrolling past the right end of the level
+        #the furthest left the world can shift is (level width - window width)
+        x = max(-(self.width - WIDTH), x)
+        #y is always 0 because a side scroller only scrolls sideways
+        #rebuild the camera rectangle with the new x shift
+        self.camera = pg.Rect(x, 0, self.width, self.height)
