@@ -22,6 +22,7 @@ PLAYER_GRAV = 4
 PLAYER_FRIC = -0.12
 PLAYER_HIT_RECT = pg.Rect(0,0, TILESIZE-5, TILESIZE-5)
 PLAYER_JUMP = 50    
+PLAYER_RUN_SPEED = 9   # pixels the player moves right every frame, constant (this is the auto-run speed)
 
 # mob settings
 MOB_HIT_RECT = pg.Rect(0,0, TILESIZE-5, TILESIZE-5)

@@ -47,6 +47,8 @@ class Game:#something that contains objects, organized
         # sound handling
         self.snd_dir = path.join(self.game_dir, 'audio')
         self.pickup_snd = pg.mixer.Sound(path.join(self.snd_dir, "pickup.wav"))
+        # death sound; this reuses pickup.wav for now, swap in a real death sound file when you have one
+        self.death_snd = pg.mixer.Sound(path.join(self.snd_dir, "pickup.wav"))
         self.map = Map(path.join(self.game_dir,map))
 
         try:
@@ -59,7 +61,7 @@ class Game:#something that contains objects, organized
 
         with open(self.game_save_file, 'r') as file:
             try:
-                self.high_score = int(file.read())
+                self.high_score = float(file.read())   # best time is now a decimal number of seconds
             except:
                 # self.high_score = 0
                 print("high score not read...")
@@ -94,6 +96,8 @@ class Game:#something that contains objects, organized
         #len(self.map.data) = number of rows (the level's height in tiles)
         #multiplying each by TILESIZE converts tiles to pixels
         self.camera = Camera(len(self.map.data[0]) * TILESIZE, len(self.map.data) * TILESIZE)
+        self.start_time = pg.time.get_ticks()   # remember the moment this attempt began (in milliseconds)
+        self.survival_time = 0                  # seconds survived so far in this attempt
 
     def run(self):#running the events/doing the drawing onto the screen
         self.playing = True
@@ -106,12 +110,16 @@ class Game:#something that contains objects, organized
     def events(self):#starting and maintaining the screen
         for event in pg.event.get():
             if event.type == pg.QUIT:
-                if self.score > self.high_score:
-                    with open(path.join(self.game_dir, self.game_save_file), 'w') as f:
-                        f.write(str(self.score))
+                self.save_high_score()   # quitting mid-run still counts the time you survived
                 if self.playing:
                     self.playing = False
                 self.running=False
+    def save_high_score(self):
+        # only save if this attempt lasted longer than the best one so far
+        if self.survival_time > self.high_score:
+            self.high_score = round(self.survival_time, 1)   # keep one decimal place, like 12.4
+            with open(self.game_save_file, 'w') as f:
+                f.write(str(self.high_score))                # write it to highscore.txt so it survives restarts
 
     def draw_text(self, text, size, color, x, y):#text on screen settings with location and font
         font_name = pg.font.match_font('arial')
@@ -123,6 +131,9 @@ class Game:#something that contains objects, organized
 
     def update(self):#updating sprite location when it receives an input
         self.all_sprites.update()
+        # keep the timer running only while the player is alive, so it freezes when you die
+        if not self.player.dead:
+            self.survival_time = (pg.time.get_ticks() - self.start_time) / 1000   # milliseconds to seconds
         #after everything has moved this frame, recalculate the camera shift
         #so it follows the player's new position
         self.camera.update(self.player)
@@ -134,11 +145,15 @@ class Game:#something that contains objects, organized
         for sprite in self.all_sprites:
             # blit = paint this sprite's image onto the screen
             # camera.apply(sprite) tells it where on the screen to paint it
-            self.screen.blit(sprite.image, self.camera.apply(sprite))
-        self.draw_text(f"Frames per second:{floor(1/self.dt)}", 24, WHITE, WIDTH/2, HEIGHT/4)
-        self.draw_text(f"Coins:{self.player.coins}", 24, WHITE, WIDTH/2, HEIGHT/7)
-        self.draw_text(f"Score:{self.score}", 24, WHITE, WIDTH/2, HEIGHT/8)
-        self.draw_text(f"High Score:{self.high_score}", 24, WHITE, WIDTH/2, HEIGHT/12)
+            screen_rect = self.camera.apply(sprite)# where this sprite would be drawn on screen
+            # the new level has thousands of tiles, so don't bother drawing ones outside the window
+            if screen_rect.right < 0 or screen_rect.left > WIDTH:
+                continue
+            self.screen.blit(sprite.image, screen_rect)
+        self.draw_text(f"Time:{self.survival_time:.1f}s", 24, WHITE, WIDTH/2, HEIGHT/8)   # current attempt, one decimal
+        self.draw_text(f"Best Time:{self.high_score:.1f}s", 24, WHITE, WIDTH/2, HEIGHT/12)   # longest survival so far
+        #self.draw_text(f"Score:{self.score}", 24, WHITE, WIDTH/2, HEIGHT/8)
+        #self.draw_text(f"High Score:{self.high_score}", 24, WHITE, WIDTH/2, HEIGHT/12)
         pg.display.flip()
 
 if __name__ == "__main__":

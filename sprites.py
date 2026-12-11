@@ -12,6 +12,10 @@ vec = pg.math.Vector2
 def collide_hit_rect(one, two):#object that was getting collided with
     return one.hit_rect.colliderect(two.rect)
 
+def collide_with_vines(player, vine):
+    # shrink the vine's box a little so only the thorny middle hurts, not the empty corners of its tile
+    return player.hit_rect.colliderect(vine.rect.inflate(-12, -4))
+
 def collide_with_walls(sprite, group, dir):#collision physics
     # check for x collision
     landed="False"
@@ -69,37 +73,41 @@ class Player(Sprite):
         self.dir = "none"
         self.coins = 0
         self.cofric = -0.1
-        self.jumping = False
-    
-    def get_keys(self):
+        self.dead = False        # becomes True when a vine kills the player
+        self.death_time = 0      # remembers when we died so we can wait a moment before restarting
+
+    #def get_keys(self):
         # reset v to 0
         # listen for event specific to keys pressed
         # change velocity based on which key is pressed
         #self.vel = vec(0,0)
-        self.dir = "none"
-        keys = pg.key.get_pressed()
-        if keys[pg.K_LEFT] or keys[pg.K_a]:#if left arrow or a, move left
-            self.acc.x = -PLAYER_ACC
-            #self.vel.x = -PLAYER_SPEED
-        if keys[pg.K_RIGHT] or keys[pg.K_d]:#if right arrow or d, move right
-            self.dir = "right"
-            self.acc.x = PLAYER_ACC
+        #self.dir = "none"
+        #keys = pg.key.get_pressed()
+        #if keys[pg.K_LEFT] or keys[pg.K_a]:#if left arrow or a, move left
+            #self.acc.x = -PLAYER_ACC
+            ##self.vel.x = -PLAYER_SPEED
+        #if keys[pg.K_RIGHT] or keys[pg.K_d]:#if right arrow or d, move right
+            #self.dir = "right"
+            #self.acc.x = PLAYER_ACC
             #self.vel.x = PLAYER_SPEED
-        if keys[pg.K_UP] or keys[pg.K_w]:#up on up arrow key or w key
-            self.acc.y = -PLAYER_ACC
-            #self.vel.y = -PLAYER_SPEED#y axis is inverted, going up means you have to minus player speed
-        if keys[pg.K_DOWN] or keys[pg.K_s]:#down on down arrow key or s key
-            self.acc.y = PLAYER_ACC
-            #self.vel.y = PLAYER_SPEED
-        if keys[pg.K_SPACE]:
-            self.jump()
+        #if keys[pg.K_UP] or keys[pg.K_w]:#up on up arrow key or w key
+            #self.acc.y = -PLAYER_ACC
+            ##self.vel.y = -PLAYER_SPEED#y axis is inverted, going up means you have to minus player speed
+        #if keys[pg.K_DOWN] or keys[pg.K_s]:#down on down arrow key or s key
+            #self.acc.y = PLAYER_ACC
+            ##self.vel.y = PLAYER_SPEED
+        #if keys[pg.K_SPACE]:
+            #self.jump()
         #check to see if player is moving diagonally
         #if self.vel.x != 0 and self.vel.y != 0:
             #self.vel.normalize() didnt work well
             #self.vel *= 0.7071
-        def jump(self):
-            if self.vel.x != 0 and self.vel.y != 0:
-                self.vel *= 0.7071
+    def get_keys(self):
+        self.dir = "none"
+        keys = pg.key.get_pressed()
+        # the only control is jump: space, up arrow, or w
+        if keys[pg.K_SPACE] or keys[pg.K_UP] or keys[pg.K_w]:
+            self.jump()    
         #x != 0 and self.vy != 0:
         #   self.vx *= 0.7071
         #   self.vy *= 0.7071
@@ -125,33 +133,40 @@ class Player(Sprite):
                             self.spritesheet.get_image(TILESIZE,0,TILESIZE, TILESIZE)
                             ]
 
-    def jump(self):
-        # only jump if standing on the ground
-        self.rect.y += 2   # move down a little to test for a wall below
-        hits = pg.sprite.spritecollide(self, self.game.all_walls, False)
-        self.rect.y -= 2   # move back up
+    def on_ground(self):
+        # a thin box just under the player's feet (3 pixels tall)
+        feet = pg.Rect(self.hit_rect.left, self.hit_rect.bottom, self.hit_rect.width, 3)
+        # standing on the ground means that box is touching a wall tile
+        # using only the feet (not the whole body) stops you from jumping off a wall's side mid-air
+        return any(feet.colliderect(wall.rect) for wall in self.game.all_walls)
 
-        if hits and not self.jumping:
-            #self.game.jump_sound.play()
-            self.jumping = True
+    def jump(self):
+        # only jump if standing on something, so there is no double jump or flying
+        if self.on_ground():
             self.vel.y = -PLAYER_JUMP   # negative y is up
 
-    def is_jumping(self):
-        # check if the player has landed so they can jump again
-        if self.vel.y > 0:   # falling
-            hits = pg.sprite.spritecollide(self, self.game.all_walls, False)
-            if hits:
-                self.jumping = False
+    def die(self):
+        self.dead = True# freeze the player; update() will wait and then restart
+        self.death_time = pg.time.get_ticks()# remember the moment we died
+        self.game.save_high_score()   # this attempt just ended, so save the time if it's a new best
+        for i in range(40):
+            Particle(self.game, self.pos.x, self.pos.y)   # burst of particles where we died
+        self.game.death_snd.play()                    # death sound
+        self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)   # swap in a see-through image so the player vanishes
+
     def update(self):
+        # if we already died, wait for the particles to play, then restart the level
+        if self.dead:
+            if pg.time.get_ticks() - self.death_time > 800:   # 800 ms = 0.8 seconds
+                self.game.playing = False                      # ends run(); the main loop then calls new() = fresh level
+            return                                             # skip all movement while dead
         self.animate()
-        self.is_jumping()
         self.acc = vec(0,PLAYER_GRAV)
         self.get_keys()#keys for movement
-        self.acc.x += self.vel.x * PLAYER_FRIC
+        #self.acc.x += self.vel.x * PLAYER_FRIC
         self.acc.y += self.vel.y * PLAYER_FRIC
         self.vel += self.acc
-        if abs(self.vel.x) < 0.1:
-            self.vel.x = 0
+        self.vel.x = PLAYER_RUN_SPEED   # AUTO-RUN: sideways speed is forced to the same value every frame
         if abs(self.vel.y) < 0.1:
             self.vel.y = 0
         # self.rect.center = self.pos
@@ -168,9 +183,11 @@ class Player(Sprite):
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls, 'x')#x collisions - left or right
         self.hit_rect.centery = self.pos.y#colliding with center, not corners
-        if collide_with_walls(self, self.game.all_walls, 'y'):
-            self.jumping = False#y collisions - up or down
+        collide_with_walls(self, self.game.all_walls, 'y')#y collisions - up or down
         self.rect.center = self.hit_rect.center#colliding with center, not corners
+        # VINE DAMAGE: checked last, after the player's position is final for this frame
+        if pg.sprite.spritecollide(self, self.game.all_mobs, False, collide_with_vines):
+            self.die()
         
 class Particle(Sprite):
     def __init__(self, game, x, y):
