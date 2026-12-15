@@ -32,7 +32,7 @@ class Game:#something that contains objects, organized
         pg.init()
         pg.mixer.init()
         self.screen = pg.display.set_mode((WIDTH, HEIGHT))
-        print("Game initialized...")
+        #print("Game initialized...")
         pg.display.set_caption(TITLE)
         self.running=True#game running in the background(pause, home screen)
         self.playing=True#actual game being played
@@ -65,8 +65,16 @@ class Game:#something that contains objects, organized
             except:
                 # self.high_score = 0
                 print("high score not read...")
+                # death counter: saved in its own file so it survives closing the game
+        self.deaths_file = path.join(self.game_dir, "deaths.txt")
+        try:
+            with open(self.deaths_file, 'r') as file:
+                self.deaths = int(file.read())   # total deaths from earlier sessions
+        except:
+            self.deaths = 0                      # file missing or empty means no deaths yet
 
     def new(self):#adding the sprite to the screen
+        #map was built with the help of gemini
         self.load_data('level1.txt')
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
@@ -95,9 +103,11 @@ class Game:#something that contains objects, organized
         #len(self.map.data[0]) = number of tiles across the first row (the level's width in tiles)
         #len(self.map.data) = number of rows (the level's height in tiles)
         #multiplying each by TILESIZE converts tiles to pixels
+        #I worked with Harvards cs50 to come up with the camera, in terms of the location where I put everything and how I built the class
         self.camera = Camera(len(self.map.data[0]) * TILESIZE, len(self.map.data) * TILESIZE)
         self.start_time = pg.time.get_ticks()   # remember the moment this attempt began (in milliseconds)
         self.survival_time = 0                  # seconds survived so far in this attempt
+        self.level_done = False   # becomes True when the player reaches the end of the level
 
     def run(self):#running the events/doing the drawing onto the screen
         self.playing = True
@@ -120,7 +130,54 @@ class Game:#something that contains objects, organized
             self.high_score = round(self.survival_time, 1)   # keep one decimal place, like 12.4
             with open(self.game_save_file, 'w') as f:
                 f.write(str(self.high_score))                # write it to highscore.txt so it survives restarts
+    
+    def save_deaths(self):
+        with open(self.deaths_file, 'w') as f:
+            f.write(str(self.deaths))   # write the total to deaths.txt
 
+    def respawn(self):
+        # quick restart: reuse the level that is already built instead of rebuilding every tile
+        for particle in self.all_particles:
+            particle.kill()                       # clear leftover death particles
+        for coin in self.all_coins:
+            coin.kill()                           # clear any coins still in the level...
+        for row, tiles in enumerate(self.map.data):
+            for col, tile in enumerate(tiles):
+                if tile == 'C':
+                    Coin(self, col, row)          # ...then put the secret coin back where the map says
+        self.player.reset()                       # move the player back to the start
+        self.start_time = pg.time.get_ticks()     # restart the survival timer
+        self.survival_time = 0
+
+    def show_end_screen(self):
+        self.save_high_score()                    # a full clear counts as a survival time too
+        waiting = True                            # stays True until the player picks something
+        while waiting:
+            self.clock.tick(FPS)                  # keeps this loop from running at full speed
+            for event in pg.event.get():
+                if event.type == pg.QUIT:         # window closed on the end screen
+                    waiting = False
+                    self.playing = False
+                    self.running = False
+                if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_SPACE:   # space = play again
+                        waiting = False
+                    if event.key == pg.K_ESCAPE:  # escape = quit
+                        waiting = False
+                        self.playing = False
+                        self.running = False
+            self.screen.fill(BGCOLOR)
+            self.draw_text("LEVEL COMPLETE!", 64, WHITE, WIDTH/2, HEIGHT/5)
+            self.draw_text(f"Time:{self.survival_time:.1f}s", 32, WHITE, WIDTH/2, HEIGHT/2.8)
+            self.draw_text(f"Best Time:{self.high_score:.1f}s", 32, WHITE, WIDTH/2, HEIGHT/2.3)
+            self.draw_text(f"Deaths:{self.deaths}", 32, WHITE, WIDTH/2, HEIGHT/2)
+            found = "Found!" if self.player.coins > 0 else "Not found"   # did this attempt grab the secret coin?
+            self.draw_text(f"Secret coin:{found}", 32, YELLOW, WIDTH/2, HEIGHT/1.75)
+            self.draw_text("SPACE: play again     ESC: quit", 28, WHITE, WIDTH/2, HEIGHT/1.4)
+            pg.display.flip()
+        self.level_done = False                   # clear the flag so it doesn't trigger again
+        if self.running:
+            self.respawn()                        # start a fresh attempt (the death total is kept)
     def draw_text(self, text, size, color, x, y):#text on screen settings with location and font
         font_name = pg.font.match_font('arial')
         font = pg.font.Font(font_name, size)
@@ -136,6 +193,9 @@ class Game:#something that contains objects, organized
             self.survival_time = (pg.time.get_ticks() - self.start_time) / 1000   # milliseconds to seconds
         #after everything has moved this frame, recalculate the camera shift
         #so it follows the player's new position
+        # the player reached the end of the level, so show the end screen
+        if self.level_done:
+            self.show_end_screen()
         self.camera.update(self.player)
 
     def draw(self):
@@ -150,8 +210,11 @@ class Game:#something that contains objects, organized
             if screen_rect.right < 0 or screen_rect.left > WIDTH:
                 continue
             self.screen.blit(sprite.image, screen_rect)
-        self.draw_text(f"Time:{self.survival_time:.1f}s", 24, WHITE, WIDTH/2, HEIGHT/8)   # current attempt, one decimal
-        self.draw_text(f"Best Time:{self.high_score:.1f}s", 24, WHITE, WIDTH/2, HEIGHT/12)   # longest survival so far
+        self.draw_text(f"Best Time:{self.high_score:.1f}s", 24, WHITE, WIDTH/2, 10)    # longest survival so far
+        self.draw_text(f"Time:{self.survival_time:.1f}s", 24, WHITE, WIDTH/2, 40)      # this attempt
+        self.draw_text(f"Deaths:{self.deaths}", 24, WHITE, WIDTH/2, 70)                # total deaths, saved between sessions
+        self.draw_text(f"Coins:{self.player.coins}", 24, WHITE, WIDTH/2, 100)
+        #self.draw_text(f"Frames per second:{floor(1/self.dt)}", 24, WHITE, WIDTH/2, 130)
         #self.draw_text(f"Score:{self.score}", 24, WHITE, WIDTH/2, HEIGHT/8)
         #self.draw_text(f"High Score:{self.high_score}", 24, WHITE, WIDTH/2, HEIGHT/12)
         pg.display.flip()

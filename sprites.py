@@ -66,6 +66,7 @@ class Player(Sprite):
         #player base speed
         self.vel = vec(0,0)#starting at 0
         self.pos = vec(x*TILESIZE,y*TILESIZE)
+        self.start_pos = vec(x*TILESIZE, y*TILESIZE)   # remember the spawn point so we can return here after dying
         self.acc = vec(0,0)
         #frames for animation
         self.last_update = 0
@@ -149,11 +150,23 @@ class Player(Sprite):
         self.dead = True# freeze the player; update() will wait and then restart
         self.death_time = pg.time.get_ticks()# remember the moment we died
         self.game.save_high_score()   # this attempt just ended, so save the time if it's a new best
+        self.game.deaths += 1        # count this death
+        self.game.save_deaths()      # write the new total to the file
         for i in range(40):
             Particle(self.game, self.pos.x, self.pos.y)   # burst of particles where we died
         self.game.death_snd.play()                    # death sound
         self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)   # swap in a see-through image so the player vanishes
 
+    def reset(self):
+        self.pos = vec(self.start_pos.x, self.start_pos.y)   # back to the spawn point
+        self.vel = vec(0, 0)                                  # stop all movement
+        self.acc = vec(0, 0)
+        self.dead = False                                     # alive again, so update() runs normally
+        self.coins = 0                                        # coins are counted per attempt
+        self.image = self.spritesheet.get_image(0, 0, TILESIZE, TILESIZE)   # restore the picture (die() made it invisible)
+        self.image.set_colorkey(BLACK)
+        self.hit_rect.center = self.pos                       # move the collision box with the player
+        self.rect.center = self.pos
     def update(self):
         # if we already died, wait for the particles to play, then restart the level
         if self.dead:
@@ -188,6 +201,8 @@ class Player(Sprite):
         # VINE DAMAGE: checked last, after the player's position is final for this frame
         if pg.sprite.spritecollide(self, self.game.all_mobs, False, collide_with_vines):
             self.die()
+        elif self.pos.x > self.game.camera.width - TILESIZE * 3:   # reached the far right end of the level
+            self.game.level_done = True                             # tells Game to show the end screen
         
 class Particle(Sprite):
     def __init__(self, game, x, y):
@@ -212,7 +227,7 @@ class Particle(Sprite):
         # use the countdown to eliminate particles after 2 seconds
         if self.countdown.get_delta() > 2:
             self.kill()
-            print("im dead")
+            #print("im dead")
 
         #print(self.countdown.delta)
         self.rect.x = self.pos.x
@@ -235,8 +250,8 @@ class Coin(Sprite):#another sprite that is a coin, comments and format copied fr
         self.rect.y = self.pos.y
         self.last_update = 0
         self.current_frame = 0
-        print(self.rect.x)
-        print(self.rect.y)
+        #print(self.rect.x)
+        #print(self.rect.y)
     def update(self):
         pass
 
@@ -268,7 +283,7 @@ class Mob(Sprite):#another sprite that is a green wall, comments and format copi
         #self.image = pg.Surface((TILESIZE, TILESIZE))
         #self.image.fill(RED)
         self.image = self.spritesheet.get_image(TILESIZE,0,TILESIZE, TILESIZE)
-        print("vine pixel:", self.image.get_at((16, 16)))#Harvard cs50 used to help me come up with this print statement
+        #print("vine pixel:", self.image.get_at((16, 16)))#Harvard cs50 used to help me come up with this print statement
         self.image.set_colorkey(BLACK)
         self.rect = self.image.get_rect()
         #self.speed = 1

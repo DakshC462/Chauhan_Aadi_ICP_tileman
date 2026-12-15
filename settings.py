@@ -5,9 +5,10 @@ HEIGHT=768
 TITLE = "Best Game Ever!!!"
 TILESIZE = 32
 FPS = 30
+RESPAWN_TIME = 300   # milliseconds to show the death particles before respawning (lower = faster)
 
 #colors
-BGCOLOR = (80, 80, 80)
+BGCOLOR = (173, 216, 230)
 WHITE = (255,255,255)
 GREEN = (0, 255, 0)
 RED = (255, 0, 0)
