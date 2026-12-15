@@ -39,6 +39,7 @@ class Game:#something that contains objects, organized
         self.clock = pg.time.Clock()
         self.high_score = 0
         self.score = 0
+        self.deaths = 0   # starts at zero every time the game launches; nothing is loaded from a file anymore
 
     def load_data(self,map):#loads image and audio folders into program
         self.game_dir=path.dirname(__file__)
@@ -65,14 +66,7 @@ class Game:#something that contains objects, organized
             except:
                 # self.high_score = 0
                 print("high score not read...")
-                # death counter: saved in its own file so it survives closing the game
-        self.deaths_file = path.join(self.game_dir, "deaths.txt")
-        try:
-            with open(self.deaths_file, 'r') as file:
-                self.deaths = int(file.read())   # total deaths from earlier sessions
-        except:
-            self.deaths = 0                      # file missing or empty means no deaths yet
-
+    
     def new(self):#adding the sprite to the screen
         #map was built with the help of gemini
         self.load_data('level1.txt')
@@ -108,6 +102,7 @@ class Game:#something that contains objects, organized
         self.start_time = pg.time.get_ticks()   # remember the moment this attempt began (in milliseconds)
         self.survival_time = 0                  # seconds survived so far in this attempt
         self.level_done = False   # becomes True when the player reaches the end of the level
+        self.score = 0   # coin score starts at zero for every fresh run
 
     def run(self):#running the events/doing the drawing onto the screen
         self.playing = True
@@ -130,10 +125,6 @@ class Game:#something that contains objects, organized
             self.high_score = round(self.survival_time, 1)   # keep one decimal place, like 12.4
             with open(self.game_save_file, 'w') as f:
                 f.write(str(self.high_score))                # write it to highscore.txt so it survives restarts
-    
-    def save_deaths(self):
-        with open(self.deaths_file, 'w') as f:
-            f.write(str(self.deaths))   # write the total to deaths.txt
 
     def respawn(self):
         # quick restart: reuse the level that is already built instead of rebuilding every tile
@@ -148,7 +139,7 @@ class Game:#something that contains objects, organized
         self.player.reset()                       # move the player back to the start
         self.start_time = pg.time.get_ticks()     # restart the survival timer
         self.survival_time = 0
-
+        self.score = 0   # coin score also resets after every death
     def show_end_screen(self):
         self.save_high_score()                    # a full clear counts as a survival time too
         waiting = True                            # stays True until the player picks something
@@ -188,9 +179,10 @@ class Game:#something that contains objects, organized
 
     def update(self):#updating sprite location when it receives an input
         self.all_sprites.update()
-        # keep the timer running only while the player is alive, so it freezes when you die
-        if not self.player.dead:
-            self.survival_time = (pg.time.get_ticks() - self.start_time) / 1000   # milliseconds to seconds
+        # add this frame's duration to the timer, but only if the player is alive AND actually moving
+        # self.dt is the length of the last frame in seconds, so stuck frames add nothing and the timer pauses
+        if not self.player.dead and self.player.moving:
+            self.survival_time += self.dt
         #after everything has moved this frame, recalculate the camera shift
         #so it follows the player's new position
         # the player reached the end of the level, so show the end screen

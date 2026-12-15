@@ -76,7 +76,7 @@ class Player(Sprite):
         self.cofric = -0.1
         self.dead = False        # becomes True when a vine kills the player
         self.death_time = 0      # remembers when we died so we can wait a moment before restarting
-
+        self.moving = True   # False while the player is stuck against a wall; the game timer reads this
     #def get_keys(self):
         # reset v to 0
         # listen for event specific to keys pressed
@@ -151,7 +151,6 @@ class Player(Sprite):
         self.death_time = pg.time.get_ticks()# remember the moment we died
         self.game.save_high_score()   # this attempt just ended, so save the time if it's a new best
         self.game.deaths += 1        # count this death
-        self.game.save_deaths()      # write the new total to the file
         for i in range(40):
             Particle(self.game, self.pos.x, self.pos.y)   # burst of particles where we died
         self.game.death_snd.play()                    # death sound
@@ -167,6 +166,7 @@ class Player(Sprite):
         self.image.set_colorkey(BLACK)
         self.hit_rect.center = self.pos                       # move the collision box with the player
         self.rect.center = self.pos
+        self.moving = True   # a fresh attempt starts out moving
     def update(self):
         # if we already died, wait for the particles to play, then restart the level
         if self.dead:
@@ -174,6 +174,7 @@ class Player(Sprite):
                 self.game.playing = False                      # ends run(); the main loop then calls new() = fresh level
             return                                             # skip all movement while dead
         self.animate()
+        old_x = self.pos.x   # remember where we were, to measure how far we actually moved this frame
         self.acc = vec(0,PLAYER_GRAV)
         self.get_keys()#keys for movement
         #self.acc.x += self.vel.x * PLAYER_FRIC
@@ -195,6 +196,9 @@ class Player(Sprite):
             self.game.score += 1
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.all_walls, 'x')#x collisions - left or right
+        # if the wall pushed us back, we barely moved even though the auto-run kept pushing right
+        # moving less than 1 pixel in a frame counts as "stuck"
+        self.moving = (self.pos.x - old_x) > 1
         self.hit_rect.centery = self.pos.y#colliding with center, not corners
         collide_with_walls(self, self.game.all_walls, 'y')#y collisions - up or down
         self.rect.center = self.hit_rect.center#colliding with center, not corners
