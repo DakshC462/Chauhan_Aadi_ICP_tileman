@@ -206,6 +206,8 @@ class Game:#something that contains objects, organized
         self.draw_text(f"Time:{self.survival_time:.1f}s", 24, WHITE, WIDTH/2, 40)      # this attempt
         self.draw_text(f"Deaths:{self.deaths}", 24, WHITE, WIDTH/2, 70)                # total deaths, saved between sessions
         self.draw_text(f"Coins:{self.player.coins}", 24, WHITE, WIDTH/2, 100)
+        # instruction text near the bottom of the window; HEIGHT - 40 puts it just above the bottom edge
+        self.draw_text("Click the up arrow, space, or W key to jump over the vines", 24, WHITE, WIDTH/2, HEIGHT - 40)
         #self.draw_text(f"Frames per second:{floor(1/self.dt)}", 24, WHITE, WIDTH/2, 130)
         #self.draw_text(f"Score:{self.score}", 24, WHITE, WIDTH/2, HEIGHT/8)
         #self.draw_text(f"High Score:{self.high_score}", 24, WHITE, WIDTH/2, HEIGHT/12)
