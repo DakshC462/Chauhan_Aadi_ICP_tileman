@@ -14,7 +14,7 @@ def collide_hit_rect(one, two):#object that was getting collided with
 
 def collide_with_vines(player, vine):
     # shrink the vine's box a little so only the thorny middle hurts, not the empty corners of its tile
-    return player.hit_rect.colliderect(vine.rect.inflate(-12, -4))
+    return player.hit_rect.colliderect(vine.rect.inflate(-12, -4))#inflate came with help of cs50
 
 def collide_with_walls(sprite, group, dir):#collision physics
     # check for x collision
@@ -134,6 +134,7 @@ class Player(Sprite):
                             self.spritesheet.get_image(TILESIZE,0,TILESIZE, TILESIZE)
                             ]
 
+    #cs50 helped me write this
     def on_ground(self):
         # a thin box just under the player's feet (3 pixels tall)
         feet = pg.Rect(self.hit_rect.left, self.hit_rect.bottom, self.hit_rect.width, 3)
@@ -146,6 +147,7 @@ class Player(Sprite):
         if self.on_ground():
             self.vel.y = -PLAYER_JUMP   # negative y is up
 
+    #cs50 helped me write this
     def die(self):
         self.dead = True# freeze the player; update() will wait and then restart
         self.death_time = pg.time.get_ticks()# remember the moment we died
@@ -156,6 +158,7 @@ class Player(Sprite):
         self.game.death_snd.play()                    # death sound
         self.image = pg.Surface((TILESIZE, TILESIZE), pg.SRCALPHA)   # swap in a see-through image so the player vanishes
 
+    #cs50 and claude helped me write this
     def reset(self):
         self.pos = vec(self.start_pos.x, self.start_pos.y)   # back to the spawn point
         self.vel = vec(0, 0)                                  # stop all movement
@@ -357,7 +360,7 @@ class Mob(Sprite):#another sprite that is a green wall, comments and format copi
         #collide_with_walls(self, self.game.all_walls, 'y')
         #self.rect.center = self.hit_rect.center
         pass
-
+#entire class built with help of cs50 and claude
 class Camera:#made with harvard cs50
     def __init__(self, width, height):
         # width and height are the size of the WHOLE level in pixels (not the window shown)

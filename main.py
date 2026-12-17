@@ -140,6 +140,7 @@ class Game:#something that contains objects, organized
         self.start_time = pg.time.get_ticks()     # restart the survival timer
         self.survival_time = 0
         self.score = 0   # coin score also resets after every death
+    #Harvard cs50 helped me write this
     def show_end_screen(self):
         self.save_high_score()                    # a full clear counts as a survival time too
         waiting = True                            # stays True until the player picks something
@@ -169,6 +170,7 @@ class Game:#something that contains objects, organized
         self.level_done = False                   # clear the flag so it doesn't trigger again
         if self.running:
             self.respawn()                        # start a fresh attempt (the death total is kept)
+    #Harvard cs50 helped me write this
     def draw_text(self, text, size, color, x, y):#text on screen settings with location and font
         font_name = pg.font.match_font('arial')
         font = pg.font.Font(font_name, size)
@@ -186,10 +188,12 @@ class Game:#something that contains objects, organized
         #after everything has moved this frame, recalculate the camera shift
         #so it follows the player's new position
         # the player reached the end of the level, so show the end screen
+        #harvard cs50 helped me write this
         if self.level_done:
             self.show_end_screen()
         self.camera.update(self.player)
 
+    #claude helped me write this
     def draw(self):
         # this order matters: the first things are on the bottom because they are the first to be drawn
         # the last lines in this method are drawn on top or last
